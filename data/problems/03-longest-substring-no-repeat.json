@@ -1,0 +1,86 @@
+{
+  "id": "ps-longest-substring",
+  "slug": "longest-substring-no-repeat",
+  "title": "Longest Substring Without Repeating Characters",
+  "category": "Strings",
+  "company": "Infosys",
+  "difficulty": "Medium",
+  "marks": 10,
+  "executable": true,
+  "modes": ["problem-solving", "debugging", "ai-assisted"],
+  "problemStatement": "Given a string s, find the length of the longest contiguous substring without repeating characters.",
+  "inputFormat": "Single line containing string s (may be empty).",
+  "outputFormat": "Single integer representing the maximum length.",
+  "constraints": ["0 <= s.length() <= 5 * 10^4", "s consists of printable ASCII characters."],
+  "examples": [
+    { "input": "abcabcbb", "output": "3", "explanation": "\"abc\" has length 3." },
+    { "input": "bbbbb", "output": "1", "explanation": "\"b\" has length 1." }
+  ],
+  "notes": ["Watch out for moving the left pointer backward on stale duplicate indices."],
+  "hints": [
+    "Maintain a sliding window [left, right] with all unique characters.",
+    "Track the last seen index of each character using a HashMap.",
+    "Update left = Math.max(left, lastSeen.get(ch) + 1) so left never moves backward."
+  ],
+  "signature": "public static int solve(String s)",
+  "complexityTarget": "O(n) time, O(min(n, alphabet)) space",
+  "checker": { "type": "tokens" },
+  "limits": { "cpuTimeSec": 2, "memoryMb": 256 },
+  "harness": {
+    "java": {
+      "prefix": "import java.io.*;\nimport java.util.*;\n\npublic class Main {\n",
+      "suffix": "\n    public static void main(String[] args) throws Exception {\n        BufferedReader br = new BufferedReader(new InputStreamReader(System.in));\n        String s = br.readLine();\n        System.out.println(solve(s == null ? \"\" : s));\n    }\n}\n"
+    }
+  },
+  "starterCode": {
+    "java": "    public static int solve(String s) {\n        return 0;\n    }"
+  },
+  "referenceSolution": {
+    "java": "    /* VERIFIED_REFERENCE */\n    public static int solve(String s) {\n        Map<Character, Integer> last = new HashMap<>();\n        int left = 0, best = 0;\n        for (int right = 0; right < s.length(); right++) {\n            char c = s.charAt(right);\n            if (last.containsKey(c)) {\n                left = Math.max(left, last.get(c) + 1);\n            }\n            last.put(c, right);\n            best = Math.max(best, right - left + 1);\n        }\n        return best;\n    }"
+  },
+  "tests": {
+    "public": [
+      { "id": "pub-1", "input": "abcabcbb", "expectedOutput": "3", "tag": "sample", "weight": 1 },
+      { "id": "pub-2", "input": "bbbbb", "expectedOutput": "1", "tag": "sample", "weight": 1 }
+    ],
+    "hidden": [
+      { "id": "hid-1", "input": "abba", "expectedOutput": "2", "tag": "edge: stale left pointer", "weight": 2 },
+      { "id": "hid-2", "input": "pwwkew", "expectedOutput": "3", "tag": "overlapping repeat", "weight": 2 },
+      { "id": "hid-3", "input": "", "expectedOutput": "0", "tag": "edge: empty string", "weight": 1 }
+    ]
+  },
+  "debug": {
+    "language": "java",
+    "buggyCode": "    /* BUGGY_SAMPLE */\n    public static int solve(String s) {\n        Map<Character, Integer> last = new HashMap<>();\n        int left = 0, best = 0;\n        for (int right = 0; right < s.length(); right++) {\n            char c = s.charAt(right);\n            if (last.containsKey(c)) {\n                left = last.get(c) + 1;\n            }\n            last.put(c, right);\n            best = Math.max(best, right - left);\n        }\n        return best;\n    }",
+    "fixedCode": "    /* VERIFIED_REFERENCE */\n    public static int solve(String s) {\n        Map<Character, Integer> last = new HashMap<>();\n        int left = 0, best = 0;\n        for (int right = 0; right < s.length(); right++) {\n            char c = s.charAt(right);\n            if (last.containsKey(c)) {\n                left = Math.max(left, last.get(c) + 1);\n            }\n            last.put(c, right);\n            best = Math.max(best, right - left + 1);\n        }\n        return best;\n    }",
+    "minimalFixLines": 2,
+    "bugs": [
+      {
+        "type": "logic",
+        "line": 8,
+        "explanation": "Assigning left = last.get(c) + 1 directly can jump left backward when encountering a stale duplicate (e.g., \"abba\").",
+        "hints": [
+          "Trace \"abba\" on the final character 'a'.",
+          "Sliding window left boundary moves backward.",
+          "Inspect line 8 (`left = last.get(c) + 1;`)."
+        ]
+      },
+      {
+        "type": "off-by-one",
+        "line": 11,
+        "explanation": "Inclusive window length is right - left + 1, not right - left.",
+        "hints": [
+          "Check what length is computed for a 1-character string.",
+          "Off-by-one error in inclusive interval length.",
+          "Look at line 11 (`best = Math.max(best, right - left);`)."
+        ]
+      }
+    ]
+  },
+  "aiAssisted": {
+    "expectedApproach": "Sliding window [left, right] with a HashMap recording last index per char; advance left = Math.max(left, last.get(c) + 1) and track max window size right - left + 1.",
+    "recommendedStructures": ["hash map", "array"],
+    "targetTimeComplexity": "O(n)",
+    "targetSpaceComplexity": "O(min(n, k))"
+  }
+}

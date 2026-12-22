@@ -1,0 +1,86 @@
+{
+  "id": "ps-valid-parentheses",
+  "slug": "valid-parentheses",
+  "title": "Valid Parentheses",
+  "category": "Stack & Queue",
+  "company": "Capgemini",
+  "difficulty": "Easy",
+  "marks": 10,
+  "executable": true,
+  "modes": ["problem-solving", "debugging", "ai-assisted"],
+  "problemStatement": "Given a string s containing only the characters '(', ')', '{', '}', '[' and ']', determine if the input string is valid. Print true if brackets close in the right order and type, otherwise false.",
+  "inputFormat": "Single line containing string s.",
+  "outputFormat": "Print true or false.",
+  "constraints": ["0 <= s.length() <= 10^4", "s consists only of bracket characters."],
+  "examples": [
+    { "input": "()[]{}", "output": "true", "explanation": "Every opening bracket matches its closer." },
+    { "input": "(]", "output": "false", "explanation": "Mismatched bracket types." }
+  ],
+  "notes": ["An empty string is valid.", "Always check stack emptiness before popping."],
+  "hints": [
+    "Which LIFO data structure matches the most recently opened bracket first?",
+    "Push opening brackets; when seeing a closing bracket, pop and compare.",
+    "At the end, the string is valid only if the stack is completely empty."
+  ],
+  "signature": "public static boolean solve(String s)",
+  "complexityTarget": "O(n) time, O(n) space",
+  "checker": { "type": "tokens" },
+  "limits": { "cpuTimeSec": 2, "memoryMb": 256 },
+  "harness": {
+    "java": {
+      "prefix": "import java.io.*;\nimport java.util.*;\n\npublic class Main {\n",
+      "suffix": "\n    public static void main(String[] args) throws Exception {\n        BufferedReader br = new BufferedReader(new InputStreamReader(System.in));\n        String s = br.readLine();\n        System.out.println(solve(s == null ? \"\" : s.trim()));\n    }\n}\n"
+    }
+  },
+  "starterCode": {
+    "java": "    public static boolean solve(String s) {\n        return false;\n    }"
+  },
+  "referenceSolution": {
+    "java": "    /* VERIFIED_REFERENCE */\n    public static boolean solve(String s) {\n        Deque<Character> st = new ArrayDeque<>();\n        for (char c : s.toCharArray()) {\n            if (c == '(' || c == '[' || c == '{') st.push(c);\n            else {\n                if (st.isEmpty()) return false;\n                char top = st.pop();\n                if ((c == ')' && top != '(') || (c == ']' && top != '[') || (c == '}' && top != '{')) return false;\n            }\n        }\n        return st.isEmpty();\n    }"
+  },
+  "tests": {
+    "public": [
+      { "id": "pub-1", "input": "()[]{}", "expectedOutput": "true", "tag": "sample", "weight": 1 },
+      { "id": "pub-2", "input": "(]", "expectedOutput": "false", "tag": "sample", "weight": 1 }
+    ],
+    "hidden": [
+      { "id": "hid-1", "input": "(((", "expectedOutput": "false", "tag": "edge: unclosed", "weight": 2 },
+      { "id": "hid-2", "input": "]", "expectedOutput": "false", "tag": "edge: empty stack pop", "weight": 2 },
+      { "id": "hid-3", "input": "{[()]}", "expectedOutput": "true", "tag": "nested", "weight": 2 }
+    ]
+  },
+  "debug": {
+    "language": "java",
+    "buggyCode": "    /* BUGGY_SAMPLE */\n    public static boolean solve(String s) {\n        Deque<Character> st = new ArrayDeque<>();\n        for (char c : s.toCharArray()) {\n            if (c == '(' || c == '[' || c == '{') st.push(c);\n            else {\n                char top = st.pop();\n                if ((c == ')' && top != '(') || (c == ']' && top != '[') || (c == '}' && top != '{')) return false;\n            }\n        }\n        return true;\n    }",
+    "fixedCode": "    /* VERIFIED_REFERENCE */\n    public static boolean solve(String s) {\n        Deque<Character> st = new ArrayDeque<>();\n        for (char c : s.toCharArray()) {\n            if (c == '(' || c == '[' || c == '{') st.push(c);\n            else {\n                if (st.isEmpty()) return false;\n                char top = st.pop();\n                if ((c == ')' && top != '(') || (c == ']' && top != '[') || (c == '}' && top != '{')) return false;\n            }\n        }\n        return st.isEmpty();\n    }",
+    "minimalFixLines": 2,
+    "bugs": [
+      {
+        "type": "edge/input",
+        "line": 7,
+        "explanation": "Popping without checking st.isEmpty() throws NoSuchElementException when a closer appears first.",
+        "hints": [
+          "What happens if the string starts with a closing bracket?",
+          "Missing empty-stack edge-case guard before popping.",
+          "Inspect line 7 (`char top = st.pop()`)."
+        ]
+      },
+      {
+        "type": "condition/initialization",
+        "line": 11,
+        "explanation": "Returning true unconditionally accepts strings with leftover unclosed opening brackets.",
+        "hints": [
+          "Trace input \"(((\" through the loop and check the return value.",
+          "Wrong exit condition at the end of the method.",
+          "Check line 11 (`return true;`)."
+        ]
+      }
+    ]
+  },
+  "aiAssisted": {
+    "expectedApproach": "Use a Stack/ArrayDeque to push opening brackets, verify non-empty stack and matching opener on closing brackets, and return st.isEmpty().",
+    "recommendedStructures": ["stack"],
+    "targetTimeComplexity": "O(n)",
+    "targetSpaceComplexity": "O(n)"
+  }
+}

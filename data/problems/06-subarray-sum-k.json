@@ -1,0 +1,57 @@
+{
+  "id": "ps-subarray-sum-k",
+  "slug": "subarray-sum-equals-k",
+  "title": "Subarray Sum Equals K",
+  "category": "Arrays",
+  "company": "Wipro",
+  "difficulty": "Medium",
+  "marks": 10,
+  "executable": true,
+  "modes": ["problem-solving", "ai-assisted"],
+  "problemStatement": "Given an integer array nums of size n and an integer k, return the total number of contiguous subarrays whose elements sum to k.",
+  "inputFormat": "Line 1: n k.\nLine 2: n space-separated integers.",
+  "outputFormat": "Single integer count.",
+  "constraints": ["1 <= n <= 2 * 10^4", "-1000 <= nums[i] <= 1000", "-10^7 <= k <= 10^7"],
+  "examples": [
+    { "input": "3 2\n1 1 1", "output": "2", "explanation": "Subarrays [0..1] and [1..2] sum to 2." },
+    { "input": "3 3\n1 2 3", "output": "2", "explanation": "[1,2] and [3] sum to 3." }
+  ],
+  "notes": ["Sliding window fails with negative numbers; use prefix sum frequency map."],
+  "hints": [
+    "If prefix[j] - prefix[i] == k, then subarray (i+1..j) sums to k.",
+    "Track how many times each prefix sum has occurred using a HashMap.",
+    "Seed the map with freq.put(0L, 1) before starting the loop."
+  ],
+  "signature": "public static int solve(int n, long k, int[] nums)",
+  "complexityTarget": "O(n) time, O(n) space",
+  "checker": { "type": "tokens" },
+  "limits": { "cpuTimeSec": 2, "memoryMb": 256 },
+  "harness": {
+    "java": {
+      "prefix": "import java.io.*;\nimport java.util.*;\n\npublic class Main {\n",
+      "suffix": "\n    public static void main(String[] args) throws Exception {\n        BufferedReader br = new BufferedReader(new InputStreamReader(System.in));\n        StringTokenizer st = new StringTokenizer(br.readLine());\n        int n = Integer.parseInt(st.nextToken());\n        long k = Long.parseLong(st.nextToken());\n        int[] nums = new int[n];\n        st = new StringTokenizer(br.readLine());\n        for (int i = 0; i < n; i++) nums[i] = Integer.parseInt(st.nextToken());\n        System.out.println(solve(n, k, nums));\n    }\n}\n"
+    }
+  },
+  "starterCode": {
+    "java": "    public static int solve(int n, long k, int[] nums) {\n        return 0;\n    }"
+  },
+  "referenceSolution": {
+    "java": "    /* VERIFIED_REFERENCE */\n    public static int solve(int n, long k, int[] nums) {\n        Map<Long, Integer> freq = new HashMap<>();\n        freq.put(0L, 1);\n        long sum = 0L;\n        int count = 0;\n        for (int x : nums) {\n            sum += x;\n            count += freq.getOrDefault(sum - k, 0);\n            freq.put(sum, freq.getOrDefault(sum, 0) + 1);\n        }\n        return count;\n    }"
+  },
+  "tests": {
+    "public": [
+      { "id": "pub-1", "input": "3 2\n1 1 1", "expectedOutput": "2", "tag": "sample", "weight": 1 },
+      { "id": "pub-2", "input": "3 3\n1 2 3", "expectedOutput": "2", "tag": "sample", "weight": 1 }
+    ],
+    "hidden": [
+      { "id": "hid-1", "input": "3 0\n1 -1 0", "expectedOutput": "3", "tag": "edge: negatives & zero", "weight": 2 },
+      { "id": "hid-2", "input": "4 0\n0 0 0 0", "expectedOutput": "10", "tag": "edge: all zeros", "weight": 2 }
+    ]
+  },
+  "aiAssisted": {
+    "expectedApproach": "Prefix sum with HashMap<Long, Integer> seeded with (0L -> 1); at each element add freq.getOrDefault(sum - k, 0) then increment freq[sum].",
+    "recommendedStructures": ["hash map", "array"],
+    "targetTimeComplexity": "O(n)",
+    "targetSpaceComplexity": "O(n)"
+  }
+}

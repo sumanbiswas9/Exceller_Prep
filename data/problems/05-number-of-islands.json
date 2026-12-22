@@ -1,0 +1,57 @@
+{
+  "id": "ps-number-of-islands",
+  "slug": "number-of-islands",
+  "title": "Number of Islands",
+  "category": "Graphs",
+  "company": "TCS",
+  "difficulty": "Medium",
+  "marks": 10,
+  "executable": true,
+  "modes": ["problem-solving", "debugging", "ai-assisted"],
+  "problemStatement": "Given an m x n binary grid of '1' (land) and '0' (water), count the number of connected islands using 4-directional (horizontal or vertical) adjacency.",
+  "inputFormat": "Line 1: m n. Next m lines: string of length n containing '0' and '1'.",
+  "outputFormat": "Single integer count of islands.",
+  "constraints": ["1 <= m, n <= 100", "Each character is '0' or '1'."],
+  "examples": [
+    { "input": "4 5\n11110\n11010\n11000\n00000", "output": "1", "explanation": "All land cells connect orthogonally." },
+    { "input": "3 3\n100\n010\n001", "output": "3", "explanation": "Diagonals do not connect." }
+  ],
+  "notes": ["Mark visited cells before pushing neighbors to avoid exponential duplicate visits."],
+  "hints": [
+    "Scan each cell; when finding unvisited land, increment count and flood-fill.",
+    "Use BFS queue or DFS with a visited array so you do not mutate input unexpectedly.",
+    "Only move in 4 directions: up, down, left, right."
+  ],
+  "signature": "public static int solve(int m, int n, char[][] grid)",
+  "complexityTarget": "O(m * n) time, O(m * n) space",
+  "checker": { "type": "tokens" },
+  "limits": { "cpuTimeSec": 2, "memoryMb": 256 },
+  "harness": {
+    "java": {
+      "prefix": "import java.io.*;\nimport java.util.*;\n\npublic class Main {\n",
+      "suffix": "\n    public static void main(String[] args) throws Exception {\n        BufferedReader br = new BufferedReader(new InputStreamReader(System.in));\n        StringTokenizer st = new StringTokenizer(br.readLine());\n        int m = Integer.parseInt(st.nextToken());\n        int n = Integer.parseInt(st.nextToken());\n        char[][] grid = new char[m][n];\n        for (int i = 0; i < m; i++) grid[i] = br.readLine().trim().toCharArray();\n        System.out.println(solve(m, n, grid));\n    }\n}\n"
+    }
+  },
+  "starterCode": {
+    "java": "    public static int solve(int m, int n, char[][] grid) {\n        return 0;\n    }"
+  },
+  "referenceSolution": {
+    "java": "    /* VERIFIED_REFERENCE */\n    public static int solve(int m, int n, char[][] grid) {\n        boolean[][] vis = new boolean[m][n];\n        int count = 0;\n        int[] dr = {-1, 1, 0, 0}, dc = {0, 0, -1, 1};\n        for (int r = 0; r < m; r++) {\n            for (int c = 0; c < n; c++) {\n                if (grid[r][c] == '1' && !vis[r][c]) {\n                    count++;\n                    Deque<int[]> q = new ArrayDeque<>();\n                    q.add(new int[]{r, c});\n                    vis[r][c] = true;\n                    while (!q.isEmpty()) {\n                        int[] cur = q.poll();\n                        for (int k = 0; k < 4; k++) {\n                            int nr = cur[0] + dr[k], nc = cur[1] + dc[k];\n                            if (nr >= 0 && nr < m && nc >= 0 && nc < n && grid[nr][nc] == '1' && !vis[nr][nc]) {\n                                vis[nr][nc] = true;\n                                q.add(new int[]{nr, nc});\n                            }\n                        }\n                    }\n                }\n            }\n        }\n        return count;\n    }"
+  },
+  "tests": {
+    "public": [
+      { "id": "pub-1", "input": "4 5\n11110\n11010\n11000\n00000", "expectedOutput": "1", "tag": "sample", "weight": 1 },
+      { "id": "pub-2", "input": "3 3\n100\n010\n001", "expectedOutput": "3", "tag": "sample", "weight": 1 }
+    ],
+    "hidden": [
+      { "id": "hid-1", "input": "2 2\n00\n00", "expectedOutput": "0", "tag": "edge: all water", "weight": 2 },
+      { "id": "hid-2", "input": "2 3\n111\n111", "expectedOutput": "1", "tag": "single island", "weight": 2 }
+    ]
+  },
+  "aiAssisted": {
+    "expectedApproach": "Iterate grid; on each unvisited '1', increment island count and run 4-directional BFS with a boolean visited matrix marked upon enqueue.",
+    "recommendedStructures": ["graph", "queue", "array"],
+    "targetTimeComplexity": "O(m*n)",
+    "targetSpaceComplexity": "O(m*n)"
+  }
+}
