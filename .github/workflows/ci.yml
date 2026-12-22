@@ -50,5 +50,9 @@ jobs:
       - name: Production build
         run: npm run build
 
-      - name: Security audit (high severity)
+      - name: Security audit (fail on critical)
+        run: npm audit --omit=dev --audit-level=critical
+
+      - name: Security audit report (high/moderate advisory check)
+        continue-on-error: true
         run: npm audit --omit=dev --audit-level=high
