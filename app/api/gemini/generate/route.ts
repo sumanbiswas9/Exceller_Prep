@@ -98,8 +98,8 @@ const SECTION_CONFIG: Record<GeneratableSectionId, SectionGenerationConfig> = {
   "ai-literacy-mcq": {
     geminiSchema: mcqSetGeminiSchema,
     zodSchema: mcqSetResponseSchema,
-    maxOutputTokens: 6000,
-    temperature: 0.2,
+    maxOutputTokens: 10240,
+    temperature: 0.25,
     hasMcqOptions: true,
   },
   "technical-mcq": {
@@ -132,6 +132,8 @@ function postProcessItems(
   );
   return balanceAnswerPositions(shuffled, seed + 97);
 }
+
+let aiLiteracySetCursor = 0;
 
 export async function POST(request: Request) {
   const clientKey = extractClientKey(request);
@@ -194,11 +196,15 @@ export async function POST(request: Request) {
 
   const { sectionId, difficulty, topicFocus, excludeIds } = parsed.data;
   const config = SECTION_CONFIG[sectionId];
+  const setIndex =
+    sectionId === "ai-literacy-mcq"
+      ? ((aiLiteracySetCursor++ % 15) + 1)
+      : 1;
 
   try {
     const result = await generateStructuredJson({
       systemInstruction: SYSTEM_GENERATOR,
-      prompt: buildGenerationPrompt(sectionId, difficulty, topicFocus),
+      prompt: buildGenerationPrompt(sectionId, difficulty, topicFocus, setIndex),
       responseSchema: config.geminiSchema,
       zodSchema: config.zodSchema,
       temperature: config.temperature,

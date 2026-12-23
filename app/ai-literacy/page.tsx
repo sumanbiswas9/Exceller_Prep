@@ -18,7 +18,7 @@ export default function AiLiteracyPage() {
         sectionId="ai-literacy-mcq"
         backHref="/"
         backLabel="Dashboard"
-        difficulty={3}
+        difficulty={5}
       />
     </div>
   );

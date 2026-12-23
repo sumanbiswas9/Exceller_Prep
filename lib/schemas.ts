@@ -14,7 +14,7 @@ export const mcqItemSchema = z.object({
   question: z.string().min(5),
   options: z.array(z.string().min(1)).length(4),
   correctIndex: z.number().int().min(0).max(3),
-  explanation: z.string().min(5).max(360),
+  explanation: z.string().min(5).max(1200),
   codeSnippet: z.string().optional(),
   codeLanguage: z.string().optional(),
 });

@@ -48,7 +48,7 @@ export function buildCacheKey(
   difficulty: number
 ): string {
   const normTopic = topic.trim().toLowerCase().replace(/\s+/g, "-") || "default";
-  return `${moduleKey}:${normTopic}:d${difficulty}`;
+  return `v3:${moduleKey}:${normTopic}:d${difficulty}`;
 }
 
 export async function getCachedSet<T>(key: string): Promise<CachedPayload<T> | null> {
