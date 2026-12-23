@@ -3,14 +3,14 @@
  * Ensures AI-generated code (which models sometimes emit on a single JSON line)
  * is always inserted into CodeMirror with clean newlines and 4-space indentation.
  */
-export function formatCLikeCode(raw: string, indentSize = 4): string {
+export function formatCLikeCode(raw: string, indentSize = 4, force = false): string {
   const input = raw.replace(/\r\n/g, "\n").trim();
   if (!input) return "";
 
   const existingLines = input.split("\n");
   const maxLen = existingLines.reduce((m, l) => Math.max(m, l.length), 0);
-  // Already cleanly multi-line — just preserve structure and trim trailing spaces
-  if (existingLines.length >= 4 && maxLen <= 140) {
+  // Already cleanly multi-line — preserve structure unless force re-indent is requested
+  if (!force && existingLines.length >= 4 && maxLen <= 140) {
     return existingLines.map((l) => l.replace(/[ \t]+$/g, "")).join("\n").trim();
   }
 
@@ -88,6 +88,7 @@ export function formatCLikeCode(raw: string, indentSize = 4): string {
   let esc = false;
   let inLineC = false;
   let inBlockC = false;
+  let inPreproc = false;
 
   const trimTrailingSpaces = () => {
     out = out.replace(/[ \t]+$/g, "");
@@ -157,9 +158,26 @@ export function formatCLikeCode(raw: string, indentSize = 4): string {
     }
 
     if (ch === "\n") {
+      if (inPreproc) {
+        inPreproc = false;
+        newline(indent);
+        continue;
+      }
       if (out.length > 0 && !out.endsWith("\n") && !out.endsWith(" ")) {
         out += " ";
       }
+      continue;
+    }
+
+    if (ch === "#" && (out.length === 0 || out.endsWith("\n") || /^[ \t]+$/.test(out.slice(out.lastIndexOf("\n") + 1)))) {
+      inPreproc = true;
+      trimTrailingSpaces();
+      out += "#";
+      continue;
+    }
+
+    if (inPreproc) {
+      out += ch;
       continue;
     }
 

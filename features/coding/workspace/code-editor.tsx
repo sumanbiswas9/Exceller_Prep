@@ -1,8 +1,10 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import { EditorState, Compartment } from "@codemirror/state";
+import { EditorState, Compartment, Prec } from "@codemirror/state";
 import { EditorView, keymap } from "@codemirror/view";
+import { indentWithTab } from "@codemirror/commands";
+import { indentUnit } from "@codemirror/language";
 import { basicSetup } from "codemirror";
 import { java } from "@codemirror/lang-java";
 import { cpp } from "@codemirror/lang-cpp";
@@ -18,6 +20,7 @@ export interface CodeEditorProps {
   onChange: (nextCode: string) => void;
   onRunShortcut?: () => void;
   onSubmitShortcut?: () => void;
+  onFormatShortcut?: () => void;
   onLargePaste?: (chars: number) => void;
   insertSignal?: { text: string; seq: number } | null;
 }
@@ -30,6 +33,7 @@ export function CodeEditor({
   onChange,
   onRunShortcut,
   onSubmitShortcut,
+  onFormatShortcut,
   onLargePaste,
   insertSignal,
 }: CodeEditorProps) {
@@ -42,6 +46,7 @@ export function CodeEditor({
   const onChangeRef = useRef(onChange);
   const onRunRef = useRef(onRunShortcut);
   const onSubmitRef = useRef(onSubmitShortcut);
+  const onFormatRef = useRef(onFormatShortcut);
   const onLargePasteRef = useRef(onLargePaste);
   const lastSeqRef = useRef(0);
   const internalUpdateRef = useRef(false);
@@ -49,6 +54,7 @@ export function CodeEditor({
   onChangeRef.current = onChange;
   onRunRef.current = onRunShortcut;
   onSubmitRef.current = onSubmitShortcut;
+  onFormatRef.current = onFormatShortcut;
   onLargePasteRef.current = onLargePaste;
 
   const getLangExtension = (lang: CodingLanguage) =>
@@ -57,24 +63,50 @@ export function CodeEditor({
   useEffect(() => {
     if (!hostRef.current) return;
 
-    const shortcuts = keymap.of([
-      {
-        key: "Mod-Enter",
-        run: () => {
-          onRunRef.current?.();
-          return true;
+    const shortcuts = Prec.highest(
+      keymap.of([
+        {
+          key: "Mod-Enter",
+          run: () => {
+            onRunRef.current?.();
+            return true;
+          },
         },
-      },
-      {
-        key: "Mod-Shift-Enter",
-        run: () => {
-          onSubmitRef.current?.();
-          return true;
+        {
+          key: "Mod-Shift-Enter",
+          run: () => {
+            onSubmitRef.current?.();
+            return true;
+          },
         },
-      },
-    ]);
+        {
+          key: "Alt-Shift-f",
+          run: () => {
+            onFormatRef.current?.();
+            return true;
+          },
+        },
+        indentWithTab,
+      ])
+    );
 
-    const pasteListener = EditorView.domEventHandlers({
+    const domHandlers = EditorView.domEventHandlers({
+      keydown(event) {
+        if (event.repeat) return false;
+        // macOS Option+Shift+F emits a composed char (e.g. "Ï") in event.key, so match event.code too.
+        if (
+          event.altKey &&
+          event.shiftKey &&
+          !event.metaKey &&
+          !event.ctrlKey &&
+          (event.code === "KeyF" || event.key.toLowerCase() === "f")
+        ) {
+          event.preventDefault();
+          onFormatRef.current?.();
+          return true;
+        }
+        return false;
+      },
       paste(event) {
         const text = event.clipboardData?.getData("text/plain") ?? "";
         if (text.length > CODING_CONFIG.pasteIntegrityThresholdChars) {
@@ -88,8 +120,10 @@ export function CodeEditor({
       doc: value,
       extensions: [
         basicSetup,
+        indentUnit.of("    "),
+        EditorState.tabSize.of(4),
         shortcuts,
-        pasteListener,
+        domHandlers,
         langCompartment.current.of(getLangExtension(language)),
         themeCompartment.current.of(resolvedTheme === "dark" ? oneDark : []),
         readOnlyCompartment.current.of(EditorState.readOnly.of(readOnly)),
@@ -140,6 +174,7 @@ export function CodeEditor({
     if (!insertSignal || !view || insertSignal.seq === lastSeqRef.current) return;
     lastSeqRef.current = insertSignal.seq;
     const current = view.state.doc.toString();
+    if (current === insertSignal.text) return;
     view.dispatch({
       changes: { from: 0, to: current.length, insert: insertSignal.text },
     });

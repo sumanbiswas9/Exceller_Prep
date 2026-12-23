@@ -4,6 +4,7 @@ import dynamic from "next/dynamic";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import {
+  AlignLeft,
   CheckCircle2,
   Lightbulb,
   Loader2,
@@ -15,6 +16,7 @@ import {
 import type { ExecuteResponsePayload } from "@/app/api/execute/route";
 import { saveCodeDraft, loadCodeDraft } from "@/lib/coding/autosave";
 import type { IntegrityLogEvent } from "@/lib/coding/analytics";
+import { formatCLikeCode } from "@/lib/coding/format";
 import {
   CODING_CONFIG,
   LANGUAGE_LABELS,
@@ -350,6 +352,15 @@ export function CodingWorkspace({
     [updateCode]
   );
 
+  const handleFormatCode = useCallback(() => {
+    if (readOnlyEditor) return;
+    const formatted = formatCLikeCode(currentCode, 4, true);
+    if (!formatted || formatted === currentCode) return;
+    insertSeqRef.current += 1;
+    setInsertSignal({ text: formatted, seq: insertSeqRef.current });
+    updateCode(formatted);
+  }, [currentCode, readOnlyEditor, updateCode]);
+
   const executeCode = useCallback(
     async (action: "run" | "submit") => {
       if (!activeProblem || !activeState || inFlight || !online) return;
@@ -454,6 +465,50 @@ export function CodingWorkspace({
     timedOutRef.current = true;
     onFinishAttempt(states, integrityRef.current);
   }, [onFinishAttempt, states]);
+
+  // Global cross-platform shortcuts (Mac Cmd/Option + Windows/Linux Ctrl/Alt)
+  // Skips events already handled by CodeMirror (defaultPrevented) and avoids hijacking text inputs.
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.defaultPrevented || e.repeat) return;
+      const target = e.target as HTMLElement | null;
+      const isFormField =
+        target !== null &&
+        (target.tagName === "TEXTAREA" ||
+          target.tagName === "INPUT" ||
+          target.tagName === "SELECT" ||
+          (target.isContentEditable && !target.closest(".cm-editor")));
+
+      const isMod = e.metaKey || e.ctrlKey;
+
+      if (
+        e.altKey &&
+        e.shiftKey &&
+        !isMod &&
+        (e.code === "KeyF" || e.key.toLowerCase() === "f")
+      ) {
+        if (isFormField) return;
+        e.preventDefault();
+        handleFormatCode();
+        return;
+      }
+
+      if (isMod && e.key === "Enter") {
+        if (isFormField) return;
+        e.preventDefault();
+        if (e.shiftKey) {
+          if (!inFlight && online && !disableSubmit) {
+            setSubmitConfirmOpen(true);
+          }
+        } else if (!inFlight && online) {
+          void executeCode("run");
+        }
+      }
+    };
+
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [disableSubmit, executeCode, handleFormatCode, inFlight, online]);
 
   const availableLanguages = useMemo<CodingLanguage[]>(() => {
     if (!activeProblem) return ["java"];
@@ -866,8 +921,9 @@ export function CodingWorkspace({
               onChange={(next) => updateCode(next)}
               onRunShortcut={() => void executeCode("run")}
               onSubmitShortcut={() => {
-                if (!disableSubmit) setSubmitConfirmOpen(true);
+                if (!disableSubmit && !inFlight && online) setSubmitConfirmOpen(true);
               }}
+              onFormatShortcut={handleFormatCode}
               onLargePaste={(chars) => {
                 integrityRef.current.push({
                   type: "external_paste",
@@ -880,6 +936,16 @@ export function CodingWorkspace({
 
             {/* Mobile symbol toolbar */}
             <div className="flex gap-1 overflow-x-auto pb-0.5 md:hidden">
+              <button
+                type="button"
+                disabled={readOnlyEditor}
+                onClick={handleFormatCode}
+                title="Format code"
+                className="inline-flex min-h-[36px] shrink-0 items-center gap-1 rounded-[5px] border bg-muted/50 px-2.5 text-xs font-medium disabled:opacity-50"
+              >
+                <AlignLeft className="h-3.5 w-3.5" aria-hidden="true" />
+                Format
+              </button>
               {MOBILE_SYMBOLS.map((sym) => (
                 <button
                   key={sym}
@@ -894,10 +960,21 @@ export function CodingWorkspace({
 
             {/* Desktop action row */}
             <div className="hidden items-center justify-between gap-2 px-1 pt-1 md:flex">
-              <span className="text-[11px] text-muted-foreground">
-                Ctrl/Cmd+Enter Run · Ctrl/Cmd+Shift+Enter Submit
+              <span className="truncate text-[11px] text-muted-foreground">
+                Ctrl/⌘+Enter Run · Ctrl/⌘+Shift+Enter Submit · Alt/⌥+Shift+F Format
               </span>
-              <div className="flex items-center gap-2">
+              <div className="flex shrink-0 items-center gap-2">
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  disabled={readOnlyEditor}
+                  onClick={handleFormatCode}
+                  title="Auto-format code (Alt+Shift+F / Option+Shift+F)"
+                  className="gap-1.5"
+                >
+                  <AlignLeft className="h-3.5 w-3.5" aria-hidden="true" />
+                  Format
+                </Button>
                 <Button
                   variant="outline"
                   size="sm"

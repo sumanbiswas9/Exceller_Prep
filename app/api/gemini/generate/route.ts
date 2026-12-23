@@ -7,6 +7,7 @@ import {
 } from "@/lib/gemini/client";
 import {
   buildGenerationPrompt,
+  SYSTEM_ENGLISH_GENERATOR,
   SYSTEM_GENERATOR,
 } from "@/lib/gemini/prompts";
 import {
@@ -59,42 +60,42 @@ const SECTION_CONFIG: Record<GeneratableSectionId, SectionGenerationConfig> = {
   "english-grammar": {
     geminiSchema: mcqSetGeminiSchema,
     zodSchema: mcqSetResponseSchema,
-    maxOutputTokens: 3200,
+    maxOutputTokens: 3800,
     temperature: 0.2,
     hasMcqOptions: true,
   },
   "english-situational": {
     geminiSchema: situationalSetGeminiSchema,
     zodSchema: situationalSetResponseSchema,
-    maxOutputTokens: 3600,
+    maxOutputTokens: 4600,
     temperature: 0.25,
     hasMcqOptions: true,
   },
   "english-reading": {
     geminiSchema: readingSetGeminiSchema,
     zodSchema: readingSetResponseSchema,
-    maxOutputTokens: 3200,
+    maxOutputTokens: 3800,
     temperature: 0.25,
     hasMcqOptions: true,
   },
   "english-listening": {
     geminiSchema: listeningSetGeminiSchema,
     zodSchema: listeningSetResponseSchema,
-    maxOutputTokens: 3200,
+    maxOutputTokens: 3600,
     temperature: 0.3,
     hasMcqOptions: true,
   },
   "english-spoken": {
     geminiSchema: spokenSetGeminiSchema,
     zodSchema: spokenSetResponseSchema,
-    maxOutputTokens: 1200,
+    maxOutputTokens: 2400,
     temperature: 0.35,
     hasMcqOptions: false,
   },
   "english-writing": {
     geminiSchema: writingSetGeminiSchema,
     zodSchema: writingSetResponseSchema,
-    maxOutputTokens: 2400,
+    maxOutputTokens: 3400,
     temperature: 0.3,
     hasMcqOptions: false,
   },
@@ -213,10 +214,20 @@ export async function POST(request: Request) {
       ? ((aiLiteracySetCursor++ % 15) + 1)
       : 1;
 
+  const systemInstruction = sectionId.startsWith("english-")
+    ? SYSTEM_ENGLISH_GENERATOR
+    : SYSTEM_GENERATOR;
+
   try {
     const result = await generateStructuredJson({
-      systemInstruction: SYSTEM_GENERATOR,
-      prompt: buildGenerationPrompt(sectionId, difficulty, topicFocus, setIndex),
+      systemInstruction,
+      prompt: buildGenerationPrompt(
+        sectionId,
+        difficulty,
+        topicFocus,
+        setIndex,
+        excludeIds
+      ),
       responseSchema: config.geminiSchema,
       zodSchema: config.zodSchema,
       temperature: config.temperature,

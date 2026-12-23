@@ -29,4 +29,43 @@ describe("formatCLikeCode", () => {
     const formatted = formatCLikeCode(src);
     expect(formatted).toContain("} else {");
   });
+
+  it("re-indents messy multi-line code when force is true", () => {
+    const messy = [
+      "public static int solve(int n) {",
+      "int sum = 0;",
+      "for (int i = 0; i < n; i++) {",
+      "sum += i;",
+      "}",
+      "return sum;",
+      "}",
+    ].join("\n");
+
+    const formatted = formatCLikeCode(messy, 4, true);
+    expect(formatted).toBe(
+      [
+        "public static int solve(int n) {",
+        "    int sum = 0;",
+        "    for (int i = 0; i < n; i++) {",
+        "        sum += i;",
+        "    }",
+        "    return sum;",
+        "}",
+      ].join("\n")
+    );
+  });
+
+  it("preserves C/C++ preprocessor lines when force is true", () => {
+    const src = [
+      "#include <stdio.h>",
+      "int main() {",
+      "printf(\"hi\");",
+      "return 0;",
+      "}",
+    ].join("\n");
+
+    const formatted = formatCLikeCode(src, 4, true);
+    expect(formatted.startsWith("#include <stdio.h>\nint main() {")).toBe(true);
+    expect(formatted).toContain('    printf("hi");');
+  });
 });

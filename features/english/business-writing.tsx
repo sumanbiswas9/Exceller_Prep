@@ -480,6 +480,19 @@ export function BusinessWritingAssessment() {
                     </p>
                   </div>
                 </div>
+
+                {activeTask?.commonMistakes && activeTask.commonMistakes.length > 0 ? (
+                  <div className="rounded-md border bg-muted/20 p-3.5">
+                    <p className="mb-1 font-semibold uppercase tracking-wide text-muted-foreground">
+                      Common Mistakes to Avoid
+                    </p>
+                    <ul className="list-disc space-y-1 pl-4 text-muted-foreground">
+                      {activeTask.commonMistakes.map((mistake, i) => (
+                        <li key={i}>{mistake}</li>
+                      ))}
+                    </ul>
+                  </div>
+                ) : null}
               </CardContent>
             </Card>
           ) : null}

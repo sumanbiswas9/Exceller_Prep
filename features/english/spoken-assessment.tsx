@@ -504,6 +504,18 @@ export function SpokenTopicsAssessment() {
                     <li key={i}>{tip}</li>
                   ))}
                 </ul>
+                {activeTopic.suggestedStructure && activeTopic.suggestedStructure.length > 0 ? (
+                  <div className="mt-2.5 border-t pt-2">
+                    <p className="font-semibold uppercase tracking-wide text-muted-foreground">
+                      Suggested Structure
+                    </p>
+                    <ol className="mt-1 list-decimal space-y-0.5 pl-4">
+                      {activeTopic.suggestedStructure.map((step, i) => (
+                        <li key={i}>{step}</li>
+                      ))}
+                    </ol>
+                  </div>
+                ) : null}
               </div>
             </CardHeader>
 
@@ -675,6 +687,17 @@ export function SpokenTopicsAssessment() {
                     {activeSubmission.evaluation.refinedSample}
                   </p>
                 </div>
+
+                {activeTopic.modelResponse ? (
+                  <div className="rounded-md border bg-muted/20 p-3.5">
+                    <p className="mb-1 font-semibold uppercase tracking-wide text-muted-foreground">
+                      Reference Spoken Answer
+                    </p>
+                    <p className="whitespace-pre-wrap leading-relaxed">
+                      {activeTopic.modelResponse}
+                    </p>
+                  </div>
+                ) : null}
               </CardContent>
             </Card>
           ) : null}

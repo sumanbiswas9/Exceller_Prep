@@ -15,6 +15,7 @@ export const mcqItemSchema = z.object({
   options: z.array(z.string().min(1)).length(4),
   correctIndex: z.number().int().min(0).max(3),
   explanation: z.string().min(5).max(1200),
+  format: z.string().optional(),
   codeSnippet: z.string().optional(),
   codeLanguage: z.string().optional(),
 });
@@ -22,11 +23,12 @@ export const mcqItemSchema = z.object({
 export const readingPassageItemSchema = z.object({
   id: z.string().min(1),
   topic: z.string().min(1),
+  passageTitle: z.string().optional(),
   passage: z.string().min(80),
   question: z.string().min(5),
   options: z.array(z.string().min(1)).length(4),
   correctIndex: z.number().int().min(0).max(3),
-  explanation: z.string().min(5).max(360),
+  explanation: z.string().min(5).max(480),
 });
 
 export const situationalItemSchema = z.object({
@@ -38,8 +40,8 @@ export const situationalItemSchema = z.object({
   question: z.string().min(5),
   options: z.array(z.string().min(1)).length(4),
   correctIndex: z.number().int().min(0).max(3),
-  explanation: z.string().min(5).max(360),
-  modelAnswer: z.string().min(10).max(600),
+  explanation: z.string().min(5).max(480),
+  modelAnswer: z.string().min(10).max(800),
 });
 
 export const listeningItemSchema = z.object({
@@ -50,25 +52,31 @@ export const listeningItemSchema = z.object({
   question: z.string().min(5),
   options: z.array(z.string().min(1)).length(4),
   correctIndex: z.number().int().min(0).max(3),
-  explanation: z.string().min(5).max(360),
+  explanation: z.string().min(5).max(480),
 });
 
 export const spokenTopicSchema = z.object({
   id: z.string().min(1),
+  type: z.enum(["decision", "describe"]).optional(),
+  competency: z.string().optional(),
   title: z.string().min(4),
   prompt: z.string().min(20),
   evaluationTips: z.array(z.string().min(3)).min(2).max(4),
+  suggestedStructure: z.array(z.string().min(3)).min(2).max(6).optional(),
+  modelResponse: z.string().min(30).max(1600).optional(),
 });
 
 export const businessWritingTaskSchema = z.object({
   id: z.string().min(1),
   title: z.string().min(4),
   format: z.enum(["email", "report", "client-response"]),
+  competency: z.string().optional(),
   scenario: z.string().min(40),
   requirements: z.array(z.string().min(4)).min(2).max(5),
   recommendedWordMin: z.number().int().min(60).max(300),
   recommendedWordMax: z.number().int().min(120).max(500),
   modelSample: z.string().min(60),
+  commonMistakes: z.array(z.string().min(4)).min(2).max(5).optional(),
 });
 
 export const speakingEvaluationSchema = z.object({

@@ -14,6 +14,7 @@ const mcqItemResponseSchema: Schema = {
     },
     correctIndex: { type: Type.INTEGER },
     explanation: { type: Type.STRING },
+    format: { type: Type.STRING },
     codeSnippet: { type: Type.STRING },
     codeLanguage: { type: Type.STRING },
   },
@@ -41,6 +42,7 @@ export const readingSetGeminiSchema: Schema = {
         properties: {
           id: { type: Type.STRING },
           topic: { type: Type.STRING },
+          passageTitle: { type: Type.STRING },
           passage: { type: Type.STRING },
           question: { type: Type.STRING },
           options: {
@@ -158,12 +160,19 @@ export const spokenSetGeminiSchema: Schema = {
         type: Type.OBJECT,
         properties: {
           id: { type: Type.STRING },
+          type: { type: Type.STRING, enum: ["decision", "describe"] },
+          competency: { type: Type.STRING },
           title: { type: Type.STRING },
           prompt: { type: Type.STRING },
           evaluationTips: {
             type: Type.ARRAY,
             items: { type: Type.STRING },
           },
+          suggestedStructure: {
+            type: Type.ARRAY,
+            items: { type: Type.STRING },
+          },
+          modelResponse: { type: Type.STRING },
         },
         required: ["id", "title", "prompt", "evaluationTips"],
       },
@@ -186,6 +195,7 @@ export const writingSetGeminiSchema: Schema = {
             type: Type.STRING,
             enum: ["email", "report", "client-response"],
           },
+          competency: { type: Type.STRING },
           scenario: { type: Type.STRING },
           requirements: {
             type: Type.ARRAY,
@@ -194,6 +204,10 @@ export const writingSetGeminiSchema: Schema = {
           recommendedWordMin: { type: Type.INTEGER },
           recommendedWordMax: { type: Type.INTEGER },
           modelSample: { type: Type.STRING },
+          commonMistakes: {
+            type: Type.ARRAY,
+            items: { type: Type.STRING },
+          },
         },
         required: [
           "id",
