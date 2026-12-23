@@ -43,7 +43,11 @@ interface SectionGenerationConfig {
   maxOutputTokens: number;
   temperature: number;
   hasMcqOptions: boolean;
+  preferredModel?: string;
 }
+
+const QUESTION_GEN_MODEL =
+  process.env.GEMINI_QUESTION_GEN_MODEL?.trim() || "gemini-3.5-flash";
 
 const SECTION_CONFIG: Record<GeneratableSectionId, SectionGenerationConfig> = {
   "english-grammar": {
@@ -101,6 +105,7 @@ const SECTION_CONFIG: Record<GeneratableSectionId, SectionGenerationConfig> = {
     maxOutputTokens: 10240,
     temperature: 0.25,
     hasMcqOptions: true,
+    preferredModel: QUESTION_GEN_MODEL,
   },
   "technical-mcq": {
     geminiSchema: mcqSetGeminiSchema,
@@ -108,6 +113,7 @@ const SECTION_CONFIG: Record<GeneratableSectionId, SectionGenerationConfig> = {
     maxOutputTokens: 6800,
     temperature: 0.15,
     hasMcqOptions: true,
+    preferredModel: QUESTION_GEN_MODEL,
   },
 };
 
@@ -209,6 +215,7 @@ export async function POST(request: Request) {
       zodSchema: config.zodSchema,
       temperature: config.temperature,
       maxOutputTokens: config.maxOutputTokens,
+      preferredModel: config.preferredModel,
     });
 
     const processed = postProcessItems(

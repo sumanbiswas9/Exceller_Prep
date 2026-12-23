@@ -9,6 +9,8 @@ export interface StructuredCallOptions<T> {
   temperature?: number;
   maxOutputTokens?: number;
   timeoutMs?: number;
+  /** Optional primary model override prepended ahead of the default failover chain. */
+  preferredModel?: string;
 }
 
 export interface StructuredCallResult<T> {
@@ -121,7 +123,10 @@ export async function generateStructuredJson<T>(
   options: StructuredCallOptions<T>
 ): Promise<StructuredCallResult<T>> {
   const client = getClient();
-  const modelChain = getGeminiModelChain();
+  const baseChain = getGeminiModelChain();
+  const modelChain = options.preferredModel
+    ? Array.from(new Set([options.preferredModel.trim(), ...baseChain]))
+    : baseChain;
   const timeoutMs = options.timeoutMs ?? 25_000;
   let lastError: unknown;
   let totalCalls = 0;
