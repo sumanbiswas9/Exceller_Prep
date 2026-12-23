@@ -1,12 +1,13 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { LogOut, RefreshCw } from "lucide-react";
+import { Activity, LogOut, RefreshCw, Search, Users } from "lucide-react";
 import type { FeatureFlagMap, FeatureFlagName } from "@/lib/infra/feature-flags";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Progress } from "@/components/ui/progress";
 
 interface AdminOverviewData {
   appVersion: string;
@@ -17,12 +18,24 @@ interface AdminOverviewData {
     judgeProvider: string;
     redis: { kind: string; ok: boolean; latencyMs: number };
   };
+  traffic: {
+    activeVisitors5m: number;
+    visitorsToday: number;
+    visitors7d: number;
+    eventsLastHour: number;
+    totalPageViews: number;
+    sampledEvents: number;
+    topRoutes: Array<{ route: string; views: number; pct: number }>;
+    hourlyTraffic: Array<{ label: string; count: number }>;
+    devices: { desktop: number; tablet: number; mobile: number };
+  };
   flags: FeatureFlagMap;
   recentEvents: Array<{
-    type?: string;
-    route?: string;
-    ipTruncated?: string;
-    ts?: string;
+    type: string;
+    route: string;
+    device: string;
+    ipTruncated: string;
+    ts: string;
   }>;
   feedback: Array<{
     id: string;
@@ -47,11 +60,19 @@ const FLAG_LABELS: Record<FeatureFlagName, string> = {
   maintenance: "Maintenance Mode",
 };
 
+function formatTimeShort(iso: string): string {
+  if (!iso) return "—";
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return iso;
+  return d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+}
+
 export function AdminDashboard({ adminEmail }: { adminEmail: string }) {
   const router = useRouter();
   const [data, setData] = useState<AdminOverviewData | null>(null);
   const [loading, setLoading] = useState(true);
   const [busyFlag, setBusyFlag] = useState<string | null>(null);
+  const [routeFilter, setRouteFilter] = useState("");
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -96,16 +117,39 @@ export function AdminDashboard({ adminEmail }: { adminEmail: string }) {
     router.refresh();
   };
 
+  const filteredEvents = useMemo(() => {
+    if (!data) return [];
+    const q = routeFilter.trim().toLowerCase();
+    if (!q) return data.recentEvents;
+    return data.recentEvents.filter(
+      (ev) =>
+        ev.route.toLowerCase().includes(q) ||
+        ev.type.toLowerCase().includes(q) ||
+        ev.device.toLowerCase().includes(q)
+    );
+  }, [data, routeFilter]);
+
+  const maxHourCount = useMemo(() => {
+    if (!data) return 1;
+    return Math.max(1, ...data.traffic.hourlyTraffic.map((b) => b.count));
+  }, [data]);
+
+  const totalDevices = data
+    ? data.traffic.devices.desktop +
+      data.traffic.devices.tablet +
+      data.traffic.devices.mobile
+    : 0;
+
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b pb-4">
+    <div className="space-y-5">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b pb-3">
         <div>
           <p className="text-xs font-semibold uppercase tracking-wide text-primary">
             Private Operations Console
           </p>
-          <h1 className="text-2xl font-semibold tracking-tight">System Overview</h1>
+          <h1 className="text-2xl font-semibold tracking-tight">Traffic &amp; System Overview</h1>
           <p className="text-xs text-muted-foreground">
-            Signed in as {adminEmail} · Auto-refreshes every 30s when visible
+            Signed in as {adminEmail} · Auto-refreshes every 30s when visible · v{data?.appVersion ?? "1.0.0"}
           </p>
         </div>
         <div className="flex items-center gap-2">
@@ -121,118 +165,250 @@ export function AdminDashboard({ adminEmail }: { adminEmail: string }) {
       </div>
 
       {!data ? (
-        <p className="text-sm text-muted-foreground">Loading telemetry…</p>
+        <p className="text-sm text-muted-foreground">Loading live traffic &amp; telemetry…</p>
       ) : (
         <>
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          {/* Live incoming traffic KPIs */}
+          <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
             <Card>
-              <CardHeader className="pb-2">
-                <CardDescription>Gemini Status</CardDescription>
+              <CardHeader className="p-4 pb-1">
+                <CardDescription className="flex items-center gap-1.5 text-xs">
+                  <Activity className="h-3.5 w-3.5 text-success" aria-hidden="true" />
+                  Active now (5 min)
+                </CardDescription>
+                <CardTitle className="text-2xl tabular-nums">
+                  {data.traffic.activeVisitors5m}
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="p-4 pt-0 text-xs text-muted-foreground">
+                Unique anonymous visitors
+              </CardContent>
+            </Card>
+
+            <Card>
+              <CardHeader className="p-4 pb-1">
+                <CardDescription className="flex items-center gap-1.5 text-xs">
+                  <Users className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
+                  Visitors today
+                </CardDescription>
+                <CardTitle className="text-2xl tabular-nums">
+                  {data.traffic.visitorsToday}
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="p-4 pt-0 text-xs tabular-nums text-muted-foreground">
+                Last 7 days: {data.traffic.visitors7d}
+              </CardContent>
+            </Card>
+
+            <Card>
+              <CardHeader className="p-4 pb-1">
+                <CardDescription className="text-xs">Events (last hour)</CardDescription>
+                <CardTitle className="text-2xl tabular-nums">
+                  {data.traffic.eventsLastHour}
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="p-4 pt-0 text-xs tabular-nums text-muted-foreground">
+                Total page views: {data.traffic.totalPageViews}
+              </CardContent>
+            </Card>
+
+            <Card>
+              <CardHeader className="p-4 pb-1">
+                <CardDescription className="text-xs">System health</CardDescription>
                 <CardTitle className="text-base">
-                  {data.health.gemini.configured ? "Configured" : "Offline Bank"}
+                  {data.health.redis.ok ? "Redis OK" : "Redis Degraded"}
                 </CardTitle>
               </CardHeader>
-              <CardContent className="text-xs text-muted-foreground">
-                {data.health.gemini.model} · circuit: {data.health.geminiCircuit}
-              </CardContent>
-            </Card>
-            <Card>
-              <CardHeader className="pb-2">
-                <CardDescription>Code Judge</CardDescription>
-                <CardTitle className="text-base">{data.health.judgeProvider}</CardTitle>
-              </CardHeader>
-              <CardContent className="text-xs text-muted-foreground">
-                Sandboxed execution provider
-              </CardContent>
-            </Card>
-            <Card>
-              <CardHeader className="pb-2">
-                <CardDescription>Redis Store</CardDescription>
-                <CardTitle className="text-base">
-                  {data.health.redis.ok ? "Healthy" : "Degraded"} ({data.health.redis.kind})
-                </CardTitle>
-              </CardHeader>
-              <CardContent className="text-xs tabular-nums text-muted-foreground">
-                Ping: {data.health.redis.latencyMs}ms
-              </CardContent>
-            </Card>
-            <Card>
-              <CardHeader className="pb-2">
-                <CardDescription>Recent Events</CardDescription>
-                <CardTitle className="text-base tabular-nums">
-                  {data.recentEvents.length}
-                </CardTitle>
-              </CardHeader>
-              <CardContent className="text-xs tabular-nums text-muted-foreground">
-                Feedback reports: {data.feedback.length} · v{data.appVersion}
+              <CardContent className="p-4 pt-0 text-[11px] tabular-nums text-muted-foreground">
+                Gemini: {data.health.geminiCircuit} · {data.health.judgeProvider} ·{" "}
+                {data.health.redis.latencyMs}ms
               </CardContent>
             </Card>
           </div>
 
-          <Card>
-            <CardHeader className="pb-3">
-              <CardTitle className="text-base">Feature Flags &amp; Controls</CardTitle>
-              <CardDescription className="text-xs">
-                Cached for 15s on edge/server instances.
-              </CardDescription>
-            </CardHeader>
-            <CardContent className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
-              {(Object.keys(FLAG_LABELS) as FeatureFlagName[]).map((flag) => {
-                const enabled = Boolean(data.flags[flag]);
-                return (
-                  <div
-                    key={flag}
-                    className="flex items-center justify-between gap-2 rounded-[8px] border bg-muted/20 px-3 py-2.5 text-xs"
-                  >
-                    <span className="font-medium">{FLAG_LABELS[flag]}</span>
-                    <Button
-                      size="sm"
-                      variant={enabled ? "default" : "outline"}
-                      disabled={busyFlag === flag}
-                      onClick={() => void toggleFlag(flag, !enabled)}
+          {/* 12-hour traffic chart + Top routes & device split */}
+          <div className="grid gap-4 lg:grid-cols-2">
+            <Card>
+              <CardHeader className="pb-2">
+                <CardTitle className="text-sm">Incoming traffic (last 12 hours, UTC)</CardTitle>
+                <CardDescription className="text-xs">
+                  Real batched events received from {data.traffic.sampledEvents} ring-buffer records.
+                </CardDescription>
+              </CardHeader>
+              <CardContent>
+                <div
+                  className="flex h-36 items-end gap-1.5 border-b pb-1"
+                  role="img"
+                  aria-label="Bar chart of incoming traffic over the last 12 hours"
+                >
+                  {data.traffic.hourlyTraffic.map((b) => (
+                    <div
+                      key={b.label}
+                      title={`${b.label} UTC: ${b.count} event(s)`}
+                      className="flex flex-1 flex-col items-center justify-end gap-1"
                     >
-                      {enabled ? "On" : "Off"}
-                    </Button>
+                      <span className="text-[9px] tabular-nums text-muted-foreground">
+                        {b.count > 0 ? b.count : ""}
+                      </span>
+                      <div
+                        style={{
+                          height: `${b.count > 0 ? Math.max(6, Math.round((b.count / maxHourCount) * 90)) : 2}%`,
+                        }}
+                        className="w-full min-w-[8px] rounded-t-[3px] bg-primary/80"
+                      />
+                    </div>
+                  ))}
+                </div>
+                <div className="mt-1.5 flex justify-between text-[10px] tabular-nums text-muted-foreground">
+                  <span>{data.traffic.hourlyTraffic[0]?.label}</span>
+                  <span>Now (UTC)</span>
+                </div>
+              </CardContent>
+            </Card>
+
+            <Card>
+              <CardHeader className="pb-2">
+                <CardTitle className="text-sm">Top routes &amp; devices</CardTitle>
+                <CardDescription className="text-xs">
+                  Most visited pages and anonymous device classes.
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-3 text-xs">
+                {data.traffic.topRoutes.length === 0 ? (
+                  <p className="text-muted-foreground">
+                    No page views recorded yet. Visit any student page to see live stats.
+                  </p>
+                ) : (
+                  <div className="space-y-2">
+                    {data.traffic.topRoutes.slice(0, 5).map((r) => (
+                      <div key={r.route} className="space-y-1">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="truncate font-mono text-[11px]">{r.route}</span>
+                          <span className="shrink-0 tabular-nums text-muted-foreground">
+                            {r.views} ({r.pct}%)
+                          </span>
+                        </div>
+                        <Progress value={r.pct} />
+                      </div>
+                    ))}
                   </div>
-                );
-              })}
+                )}
+
+                <div className="flex flex-wrap gap-2 border-t pt-2.5">
+                  {(["desktop", "tablet", "mobile"] as const).map((dev) => {
+                    const cnt = data.traffic.devices[dev];
+                    const pct = totalDevices > 0 ? Math.round((cnt / totalDevices) * 100) : 0;
+                    return (
+                      <Badge key={dev} variant="outline" className="capitalize tabular-nums">
+                        {dev}: {cnt} ({pct}%)
+                      </Badge>
+                    );
+                  })}
+                </div>
+              </CardContent>
+            </Card>
+          </div>
+
+          {/* Live incoming traffic log */}
+          <Card>
+            <CardHeader className="flex flex-col justify-between gap-2 pb-3 sm:flex-row sm:items-center">
+              <div>
+                <CardTitle className="text-sm">Live incoming traffic log</CardTitle>
+                <CardDescription className="text-xs">
+                  Masked IP prefixes only (`/24` IPv4, `/48` IPv6) — no raw personal data.
+                </CardDescription>
+              </div>
+              <div className="relative w-full sm:w-56">
+                <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
+                <input
+                  type="search"
+                  value={routeFilter}
+                  onChange={(e) => setRouteFilter(e.target.value)}
+                  placeholder="Filter route or type…"
+                  className="h-9 w-full rounded-[6px] border bg-background pl-8 pr-2.5 text-xs"
+                />
+              </div>
+            </CardHeader>
+            <CardContent>
+              {filteredEvents.length === 0 ? (
+                <p className="py-4 text-xs text-muted-foreground">
+                  No incoming traffic events matching this filter.
+                </p>
+              ) : (
+                <div className="max-h-72 overflow-auto">
+                  <table className="w-full text-left text-xs">
+                    <thead className="sticky top-0 bg-card">
+                      <tr className="border-b text-[11px] uppercase tracking-wide text-muted-foreground">
+                        <th className="py-2 pr-3 font-medium">Time</th>
+                        <th className="py-2 pr-3 font-medium">Type</th>
+                        <th className="py-2 pr-3 font-medium">Route</th>
+                        <th className="py-2 pr-3 font-medium">Device</th>
+                        <th className="py-2 font-medium">Masked IP</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y">
+                      {filteredEvents.map((ev, i) => (
+                        <tr key={i} className="hover:bg-muted/25">
+                          <td className="py-2 pr-3 whitespace-nowrap tabular-nums text-muted-foreground">
+                            {formatTimeShort(ev.ts)}
+                          </td>
+                          <td className="py-2 pr-3">
+                            <Badge variant="outline">{ev.type}</Badge>
+                          </td>
+                          <td className="py-2 pr-3 font-mono text-[11px]">{ev.route}</td>
+                          <td className="py-2 pr-3 capitalize text-muted-foreground">
+                            {ev.device}
+                          </td>
+                          <td className="py-2 font-mono text-[11px] text-muted-foreground">
+                            {ev.ipTruncated}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
             </CardContent>
           </Card>
 
           <div className="grid gap-4 lg:grid-cols-2">
             <Card>
               <CardHeader className="pb-3">
-                <CardTitle className="text-base">Recent Telemetry Events</CardTitle>
+                <CardTitle className="text-sm">Feature Flags &amp; Controls</CardTitle>
+                <CardDescription className="text-xs">
+                  Cached for 15s on server instances.
+                </CardDescription>
               </CardHeader>
-              <CardContent className="space-y-2 text-xs">
-                {data.recentEvents.length === 0 ? (
-                  <p className="text-muted-foreground">No events recorded yet.</p>
-                ) : (
-                  data.recentEvents.slice(0, 15).map((ev, i) => (
+              <CardContent className="grid gap-2 sm:grid-cols-2">
+                {(Object.keys(FLAG_LABELS) as FeatureFlagName[]).map((flag) => {
+                  const enabled = Boolean(data.flags[flag]);
+                  return (
                     <div
-                      key={i}
-                      className="flex items-center justify-between gap-2 rounded-[6px] border px-2.5 py-2"
+                      key={flag}
+                      className="flex items-center justify-between gap-2 rounded-[8px] border bg-muted/20 px-3 py-2 text-xs"
                     >
-                      <div className="min-w-0">
-                        <Badge variant="outline" className="mr-2">
-                          {ev.type}
-                        </Badge>
-                        <span className="font-mono text-[11px]">{ev.route}</span>
-                      </div>
-                      <span className="shrink-0 font-mono text-[10px] text-muted-foreground">
-                        {ev.ipTruncated}
-                      </span>
+                      <span className="truncate font-medium">{FLAG_LABELS[flag]}</span>
+                      <Button
+                        size="sm"
+                        variant={enabled ? "default" : "outline"}
+                        disabled={busyFlag === flag}
+                        onClick={() => void toggleFlag(flag, !enabled)}
+                      >
+                        {enabled ? "On" : "Off"}
+                      </Button>
                     </div>
-                  ))
-                )}
+                  );
+                })}
               </CardContent>
             </Card>
 
             <Card>
               <CardHeader className="pb-3">
-                <CardTitle className="text-base">Student Problem Reports</CardTitle>
+                <CardTitle className="text-sm">
+                  Student Problem Reports ({data.feedback.length})
+                </CardTitle>
               </CardHeader>
-              <CardContent className="space-y-2 text-xs">
+              <CardContent className="max-h-72 space-y-2 overflow-y-auto text-xs">
                 {data.feedback.length === 0 ? (
                   <p className="text-muted-foreground">Inbox is empty.</p>
                 ) : (
@@ -242,7 +418,11 @@ export function AdminDashboard({ adminEmail }: { adminEmail: string }) {
                         <div className="flex items-center gap-1.5">
                           {fb.category ? (
                             <Badge
-                              variant={fb.category === "complaint" || fb.category === "bug" ? "warning" : "outline"}
+                              variant={
+                                fb.category === "complaint" || fb.category === "bug"
+                                  ? "warning"
+                                  : "outline"
+                              }
                               className="capitalize"
                             >
                               {fb.category}

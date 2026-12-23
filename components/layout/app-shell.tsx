@@ -2,6 +2,7 @@
 
 import { usePathname } from "next/navigation";
 import { OfflineBanner } from "@/components/ui/offline-banner";
+import { PageViewTracker } from "@/components/telemetry/page-view-tracker";
 import { cn } from "@/lib/utils";
 import { BottomTabBar } from "./bottom-tab-bar";
 import { SidebarNav } from "./sidebar-nav";
@@ -25,6 +26,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       <div className="flex min-w-0 flex-1 flex-col">
         <TopBar />
         <OfflineBanner />
+        <PageViewTracker />
         <main
           className={cn(
             "w-full flex-1",
