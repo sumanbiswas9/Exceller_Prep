@@ -1,5 +1,6 @@
 import { GoogleGenAI, type Schema } from "@google/genai";
 import type { z } from "zod";
+import { recordAiTokenUsage } from "@/lib/infra/ai-usage";
 
 export interface StructuredCallOptions<T> {
   systemInstruction: string;
@@ -165,8 +166,26 @@ export async function generateStructuredJson<T>(
           });
 
           const text = response.text;
+          const usageMeta = response.usageMetadata;
+          const inTok =
+            usageMeta?.promptTokenCount ?? Math.ceil((options.systemInstruction.length + prompt.length) / 4);
+          const outTok =
+            usageMeta?.candidatesTokenCount ?? Math.ceil((text?.length ?? 0) / 4);
+          const totalTok = usageMeta?.totalTokenCount ?? inTok + outTok;
+
+          // Fire-and-forget token consumption log grouped by model
+          void recordAiTokenUsage({
+            model,
+            inputTokens: inTok,
+            outputTokens: outTok,
+            totalTokens: totalTok,
+            estimated: !usageMeta?.totalTokenCount,
+          });
+
           if (!text) {
             lastError = new Error("Empty response returned from Gemini.");
+            // Fail over immediately to next model (e.g. if current model exhausted MAX_TOKENS on hidden thinking)
+            schemaAttempt = 2;
             break;
           }
 

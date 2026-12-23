@@ -80,7 +80,7 @@ export async function fetchSectionSet<
         }
 
         const controller = new AbortController();
-        const timeoutId = globalThis.setTimeout(() => controller.abort(), 30_000);
+        const timeoutId = globalThis.setTimeout(() => controller.abort(), 50_000);
 
         let response: Response;
         try {

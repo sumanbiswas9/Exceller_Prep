@@ -3,6 +3,11 @@ import { ADMIN_SECURITY_HEADERS, getAuthorizedAdmin } from "@/lib/admin/auth";
 import { APP_VERSION } from "@/lib/app-meta";
 import { getExecutionProvider } from "@/lib/coding/execution";
 import { getGeminiKeyStatus } from "@/lib/gemini/client";
+import {
+  AI_USAGE_RING_KEY,
+  summarizeAiUsage,
+  type AiUsageRecord,
+} from "@/lib/infra/ai-usage";
 import { getCircuitState } from "@/lib/infra/circuit-breaker";
 import { getFeatureFlags } from "@/lib/infra/feature-flags";
 import { getRedis } from "@/lib/infra/redis";
@@ -31,12 +36,23 @@ export async function GET() {
   }
 
   const redis = getRedis();
-  const [redisPing, flags, rawEvents, feedbackRaw] = await Promise.all([
+  const [redisPing, flags, rawEvents, feedbackRaw, aiUsageRaw] = await Promise.all([
     redis.ping(),
     getFeatureFlags(),
     redis.lrange("obs:events:ring", 0, 999),
     redis.lrange("obs:feedback:inbox", 0, 49),
+    redis.lrange(AI_USAGE_RING_KEY, 0, 1999),
   ]);
+
+  const parsedAiUsage: AiUsageRecord[] = [];
+  for (const raw of aiUsageRaw) {
+    try {
+      parsedAiUsage.push(JSON.parse(raw) as AiUsageRecord);
+    } catch {
+      // Skip malformed entry
+    }
+  }
+  const aiUsage = summarizeAiUsage(parsedAiUsage);
 
   const parsedEvents: StoredEvent[] = [];
   for (const raw of rawEvents) {
@@ -149,6 +165,7 @@ export async function GET() {
         hourlyTraffic: hourBuckets.map(({ label, count }) => ({ label, count })),
         devices,
       },
+      aiUsage,
       flags,
       recentEvents: parsedEvents.slice(0, 40).map((ev) => ({
         type: ev.type ?? "event",

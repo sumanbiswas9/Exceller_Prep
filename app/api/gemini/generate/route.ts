@@ -37,6 +37,9 @@ import {
   type GeneratableSectionId,
 } from "@/lib/schemas";
 
+export const runtime = "nodejs";
+export const maxDuration = 60;
+
 interface SectionGenerationConfig {
   geminiSchema: Schema;
   zodSchema: z.ZodType<{ items: unknown[] }>;
@@ -46,8 +49,11 @@ interface SectionGenerationConfig {
   preferredModel?: string;
 }
 
-const QUESTION_GEN_MODEL =
-  process.env.GEMINI_QUESTION_GEN_MODEL?.trim() || "gemini-3.5-flash";
+/**
+ * Only override primary model when explicitly configured via env var.
+ * Default stays on gemini-3.1-flash-lite (fast, avoids hidden thinking MAX_TOKENS drain).
+ */
+const QUESTION_GEN_MODEL = process.env.GEMINI_QUESTION_GEN_MODEL?.trim() || undefined;
 
 const SECTION_CONFIG: Record<GeneratableSectionId, SectionGenerationConfig> = {
   "english-grammar": {
@@ -102,7 +108,7 @@ const SECTION_CONFIG: Record<GeneratableSectionId, SectionGenerationConfig> = {
   "ai-literacy-mcq": {
     geminiSchema: mcqSetGeminiSchema,
     zodSchema: mcqSetResponseSchema,
-    maxOutputTokens: 10240,
+    maxOutputTokens: 8192,
     temperature: 0.25,
     hasMcqOptions: true,
     preferredModel: QUESTION_GEN_MODEL,
@@ -215,6 +221,7 @@ export async function POST(request: Request) {
       zodSchema: config.zodSchema,
       temperature: config.temperature,
       maxOutputTokens: config.maxOutputTokens,
+      timeoutMs: 22_000,
       preferredModel: config.preferredModel,
     });
 

@@ -2,7 +2,8 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Activity, LogOut, RefreshCw, Search, Users } from "lucide-react";
+import { Activity, Cpu, LogOut, RefreshCw, Search, Users } from "lucide-react";
+import type { AiUsageAggregate } from "@/lib/infra/ai-usage";
 import type { FeatureFlagMap, FeatureFlagName } from "@/lib/infra/feature-flags";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -29,6 +30,7 @@ interface AdminOverviewData {
     hourlyTraffic: Array<{ label: string; count: number }>;
     devices: { desktop: number; tablet: number; mobile: number };
   };
+  aiUsage: AiUsageAggregate;
   flags: FeatureFlagMap;
   recentEvents: Array<{
     type: string;
@@ -308,6 +310,101 @@ export function AdminDashboard({ adminEmail }: { adminEmail: string }) {
               </CardContent>
             </Card>
           </div>
+
+          {/* AI token consumption by model */}
+          <Card>
+            <CardHeader className="flex flex-col justify-between gap-2 pb-3 sm:flex-row sm:items-center">
+              <div>
+                <CardTitle className="flex items-center gap-1.5 text-sm">
+                  <Cpu className="h-4 w-4 text-primary" aria-hidden="true" />
+                  AI token consumption by model
+                </CardTitle>
+                <CardDescription className="text-xs">
+                  Real Gemini `usageMetadata` across last {data.aiUsage.totalCalls} call(s) · Est. cost: $
+                  {data.aiUsage.estimatedTotalCostUsd.toFixed(4)}
+                </CardDescription>
+              </div>
+              <Badge
+                variant={
+                  data.aiUsage.dailyBudgetUsedPct >= 90
+                    ? "destructive"
+                    : data.aiUsage.dailyBudgetUsedPct >= 70
+                      ? "warning"
+                      : "outline"
+                }
+                className="w-fit tabular-nums"
+              >
+                Today: {data.aiUsage.todayTokens.toLocaleString()} /{" "}
+                {data.aiUsage.dailyBudgetTokens.toLocaleString()} ({data.aiUsage.dailyBudgetUsedPct}%)
+              </Badge>
+            </CardHeader>
+            <CardContent className="space-y-3 text-xs">
+              <div className="space-y-1">
+                <div className="flex items-center justify-between text-[11px] text-muted-foreground tabular-nums">
+                  <span>Daily token budget used ({data.aiUsage.todayCalls} call(s) today)</span>
+                  <span>
+                    Total in: {data.aiUsage.totalInputTokens.toLocaleString()} · out:{" "}
+                    {data.aiUsage.totalOutputTokens.toLocaleString()}
+                  </span>
+                </div>
+                <Progress value={data.aiUsage.dailyBudgetUsedPct} />
+              </div>
+
+              {data.aiUsage.byModel.length === 0 ? (
+                <p className="py-2 text-muted-foreground">
+                  No AI calls logged yet. Generate a question set or code snippet to see live per-model token usage.
+                </p>
+              ) : (
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left text-xs">
+                    <thead>
+                      <tr className="border-b text-[11px] uppercase tracking-wide text-muted-foreground">
+                        <th className="py-2 pr-3 font-medium">Model</th>
+                        <th className="py-2 pr-3 font-medium">Calls</th>
+                        <th className="py-2 pr-3 font-medium">Input tok</th>
+                        <th className="py-2 pr-3 font-medium">Output tok</th>
+                        <th className="py-2 pr-3 font-medium">Total tok</th>
+                        <th className="py-2 pr-3 font-medium">Share</th>
+                        <th className="py-2 font-medium">Est. cost</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y">
+                      {data.aiUsage.byModel.map((row) => (
+                        <tr key={row.model} className="hover:bg-muted/25">
+                          <td className="py-2 pr-3 font-mono text-[11px] font-medium text-foreground">
+                            {row.model}
+                          </td>
+                          <td className="py-2 pr-3 tabular-nums text-muted-foreground">
+                            {row.calls}
+                          </td>
+                          <td className="py-2 pr-3 tabular-nums text-muted-foreground">
+                            {row.inputTokens.toLocaleString()}
+                          </td>
+                          <td className="py-2 pr-3 tabular-nums text-muted-foreground">
+                            {row.outputTokens.toLocaleString()}
+                          </td>
+                          <td className="py-2 pr-3 font-semibold tabular-nums">
+                            {row.totalTokens.toLocaleString()}
+                          </td>
+                          <td className="py-2 pr-3 w-28">
+                            <div className="flex items-center gap-2">
+                              <Progress value={row.sharePct} />
+                              <span className="w-9 shrink-0 tabular-nums text-[10px] text-muted-foreground">
+                                {row.sharePct}%
+                              </span>
+                            </div>
+                          </td>
+                          <td className="py-2 tabular-nums text-muted-foreground">
+                            ${row.estimatedCostUsd.toFixed(4)}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </CardContent>
+          </Card>
 
           {/* Live incoming traffic log */}
           <Card>
